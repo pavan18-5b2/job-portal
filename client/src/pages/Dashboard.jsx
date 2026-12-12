@@ -1,7 +1,8 @@
 
-import React from 'react'
+import React, { useContext } from 'react'
 import { Outlet, useNavigate, NavLink } from 'react-router-dom'
 import { assets } from '../assets/assets'
+import { AppContext } from '../context/AppContext'
 import {
     Plus,
     LayoutDashboard,
@@ -14,6 +15,18 @@ const Dashboard = () => {
 
     const navigate = useNavigate()
 
+    // Company data from AppContext
+    const {
+        companyData,
+        logoutCompany
+    } = useContext(AppContext)
+
+    // Recruiter logout
+    const handleLogout = () => {
+        logoutCompany()
+        navigate('/')
+    }
+
     const navLinkStyle = ({ isActive }) =>
         `flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200
         ${isActive
@@ -21,56 +34,93 @@ const Dashboard = () => {
             : 'text-slate-600 hover:bg-slate-100 hover:text-violet-700'
         }`
 
+      
+
     return (
         <div className='min-h-screen bg-slate-50'>
 
             {/* Header */}
             <header className='sticky top-0 z-40 bg-white border-b border-slate-200 shadow-sm'>
+
                 <div className='px-5 sm:px-8 py-4 flex justify-between items-center'>
 
-                    {/* Hirvexa Logo - Same as Main Navbar */}
+                    {/* Hirvexa Logo */}
                     <div
                         onClick={() => navigate('/')}
                         className='flex items-center gap-3 cursor-pointer'
                     >
+
                         <div className='w-10 h-10 rounded-xl bg-gradient-to-br from-violet-600 to-indigo-700 flex items-center justify-center shadow-md'>
-                            <span className='text-white text-2xl font-bold'>H</span>
+                            <span className='text-white text-2xl font-bold'>
+                                H
+                            </span>
                         </div>
 
                         <span className='text-2xl font-extrabold tracking-tight text-gray-900'>
-                            Hirvexa<span className='text-violet-600'>.</span>
+                            Hirvexa
+                            <span className='text-violet-600'>.</span>
                         </span>
+
                     </div>
 
                     {/* Welcome Text */}
                     <div className='hidden sm:flex items-center gap-3 text-sm text-slate-600'>
-                        <Sparkles size={17} className='text-violet-600' />
+
+                        <Sparkles
+                            size={17}
+                            className='text-violet-600'
+                        />
+
                         <p>
-                            Welcome, <span className='font-semibold text-slate-900'>GreatStack</span>
+                            Welcome,{' '}
+                            <span className='font-semibold text-slate-900'>
+                                {companyData?.name || 'Recruiter'}
+                            </span>
                         </p>
+
                     </div>
 
-                    {/* Profile */}
+                    {/* Company Profile */}
                     <div className='relative group'>
-                        <div className='flex items-center gap-2 cursor-pointer'>
+
+                        <button
+                            type='button'
+                            className='flex items-center gap-2 cursor-pointer'
+                            aria-label='Recruiter account menu'
+                        >
+
                             <img
                                 className='w-9 h-9 rounded-full border border-slate-200 object-cover'
-                                src={assets.company_icon}
+                                src={companyData?.image || assets.company_icon}
                                 alt='Company'
                             />
+
                             <ChevronDown
                                 size={16}
                                 className='text-slate-500 group-hover:text-violet-600 transition'
                             />
+
+                        </button>
+
+                        {/* Logout Dropdown */}
+                        <div className='absolute hidden group-hover:block group-focus-within:block top-full right-0 pt-3 z-50'>
+
+                            <ul className='list-none m-0 p-2 bg-white rounded-xl border border-slate-200 text-sm shadow-lg min-w-36'>
+
+                                <li>
+                                    <button
+                                        type='button'
+                                        onClick={handleLogout}
+                                        className='w-full text-left py-2 px-4 cursor-pointer rounded-lg hover:bg-violet-50 hover:text-violet-700 transition'
+                                    >
+                                        Logout
+                                    </button>
+                                </li>
+
+                            </ul>
+
                         </div>
 
-                        <div className='absolute hidden group-hover:block top-full right-0 pt-3 z-50'>
-                            <ul className='list-none m-0 p-2 bg-white rounded-xl border border-slate-200 text-sm shadow-lg min-w-36'>
-                                <li className='py-2 px-4 cursor-pointer rounded-lg hover:bg-violet-50 hover:text-violet-700 transition'>
-                                    Logout
-                                </li>
-                            </ul>
-                        </div>
                     </div>
 
                 </div>
@@ -88,31 +138,47 @@ const Dashboard = () => {
 
                     <ul className='flex flex-col gap-2'>
 
-                        <NavLink
-                            className={navLinkStyle}
-                            to='/dashboard/add-job'
-                        >
-                            <Plus size={20} />
-                            <span className='hidden sm:block'>Add Job</span>
-                        </NavLink>
+                        {/* Add Job */}
+                        <li>
+                            <NavLink
+                                className={navLinkStyle}
+                                to='/dashboard/add-job'
+                            >
+                                <Plus size={20} />
+                                <span className='hidden sm:block'>
+                                    Add Job
+                                </span>
+                            </NavLink>
+                        </li>
 
-                        <NavLink
-                            className={navLinkStyle}
-                            to='/dashboard/manage-jobs'
-                        >
-                            <LayoutDashboard size={20} />
-                            <span className='hidden sm:block'>Manage Jobs</span>
-                        </NavLink>
+                        {/* Manage Jobs */}
+                        <li>
+                            <NavLink
+                                className={navLinkStyle}
+                                to='/dashboard/manage-jobs'
+                            >
+                                <LayoutDashboard size={20} />
+                                <span className='hidden sm:block'>
+                                    Manage Jobs
+                                </span>
+                            </NavLink>
+                        </li>
 
-                        <NavLink
-                            className={navLinkStyle}
-                            to='/dashboard/view-applications'
-                        >
-                            <Users size={20} />
-                            <span className='hidden sm:block'>View Applications</span>
-                        </NavLink>
+                        {/* View Applications */}
+                        <li>
+                            <NavLink
+                                className={navLinkStyle}
+                                to='/dashboard/view-applications'
+                            >
+                                <Users size={20} />
+                                <span className='hidden sm:block'>
+                                    View Applications
+                                </span>
+                            </NavLink>
+                        </li>
 
                     </ul>
+
                 </aside>
 
                 {/* Main Content */}
@@ -121,6 +187,7 @@ const Dashboard = () => {
                 </main>
 
             </div>
+
         </div>
     )
 }

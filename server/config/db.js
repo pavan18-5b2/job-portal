@@ -1,13 +1,18 @@
-import mongoose from "mongoose";
+import mongoose from 'mongoose';
 
-//function to connect to the mongoDb databse
-const connectDB = async() =>{
-    
+const connectDB = async () => {
+    try {
+        await mongoose.connect(process.env.MONGODB_URI, {
+            dbName: 'test'
+        });
 
-    mongoose.connection.on('connected',() =>console.log('Database Connected'))
+        console.log('Database Connected');
+        console.log('Database:', mongoose.connection.name);
 
-    await mongoose.connect(`${process.env.MONGODB_URI}/job-portal`)
-}
+    } catch (error) {
+        console.error('MongoDB error:', error.message);
+        process.exit(1);
+    }
+};
 
-export default connectDB
-
+export default connectDB;

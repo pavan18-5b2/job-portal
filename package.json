@@ -12,8 +12,10 @@
   "license": "ISC",
   "description": "",
   "dependencies": {
+    "@clerk/express": "^2.1.109",
     "@sentry/node": "^11.17.0",
     "@sentry/profiling-node": "^11.17.0",
+    "axios": "^1.22.0",
     "bcrypt": "^6.0.0",
     "cloudinary": "^2.11.0",
     "cors": "^2.8.6",
@@ -23,6 +25,7 @@
     "mongoose": "^9.13.0",
     "multer": "^2.5.0",
     "nodemon": "^3.1.14",
+    "pdf-parse": "^2.4.5",
     "svix": "^2.11.1"
   }
 }

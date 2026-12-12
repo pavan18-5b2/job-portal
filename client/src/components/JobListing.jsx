@@ -1,8 +1,9 @@
 
-import React, { useContext, useState, useEffect } from 'react'
+import React, { useContext, useState, useEffect, useMemo } from 'react'
 import { AppConstant } from '../context/AppContext'
-import { assets, JobCategories, JobLocations } from '../assets/assets'
+import { JobCategories, JobLocations } from '../assets/assets'
 import JobCard from './JobCard'
+import JobFilters from './JobFilters'
 
 const JobListing = () => {
 
@@ -15,35 +16,111 @@ const JobListing = () => {
 
     const [showFilter, setShowFilter] = useState(false)
     const [currentPage, setCurrentPage] = useState(1)
-    const [selectedCategories,setSelectedCategories] = useState([])
-    const [selectedLocations,setSelectedLocations] = useState([])
-    const [filteredJobs,setFilteredJobs] = useState(jobs)
+
+    const [selectedCategories, setSelectedCategories] = useState([])
+    const [selectedLocations, setSelectedLocations] = useState([])
+
+    // Advanced Job Filters
+    const [jobFilters, setJobFilters] = useState({
+        location: '',
+        category: '',
+        level: '',
+        minSalary: ''
+    })
+
+    // Handle Category Checkbox
     const handleCategoryChange = (category) => {
-        setSelectedCategories(
-            prev => prev.includes(category) ? prev.filter( c => c!== category): [...prev,category] 
+        setSelectedCategories(prev =>
+            prev.includes(category)
+                ? prev.filter(c => c !== category)
+                : [...prev, category]
         )
     }
 
+    // Handle Location Checkbox
     const handleLocationChange = (location) => {
-        setSelectedLocations(
-            prev => prev.includes(location) ? prev.filter( c => c!== location): [...prev,location] 
+        setSelectedLocations(prev =>
+            prev.includes(location)
+                ? prev.filter(c => c !== location)
+                : [...prev, location]
         )
     }
-    useEffect(() =>{
-        const matchescategory = job => selectedCategories.length === 0 || selectedCategories.includes(job.category)
-        const matchesLocation = job => selectedLocations.length === 0 || selectedLocations.includes(job.location)
-    
-        const matchesTitle = job => searchFilter.title === "" || job.title.toLowerCase().includes(searchFilter.title.toLowerCase())
-     
-       
-        const matchesSearchLocation = job =>searchFilter.location === "" ||  job.location.toLowerCase().includes(searchFilter.location.toLowerCase())
-        const newFilteredJobs = jobs.slice().reverse().filter(
-            job => matchescategory(job) && matchesLocation(job) && matchesTitle(job) && matchesSearchLocation(job)
 
-        )
-        setFilteredJobs(newFilteredJobs)
+    // Combined Job Filtering
+    const filteredJobs = useMemo(() => {
+
+        return (jobs || [])
+            .slice()
+            .reverse()
+            .filter(job => {
+
+                const matchesCategory =
+                    selectedCategories.length === 0 ||
+                    selectedCategories.includes(job.category)
+
+                const matchesLocation =
+                    selectedLocations.length === 0 ||
+                    selectedLocations.includes(job.location)
+
+                const matchesTitle =
+                    !searchFilter.title ||
+                    job.title.toLowerCase().includes(
+                        searchFilter.title.toLowerCase()
+                    )
+
+                const matchesSearchLocation =
+                    !searchFilter.location ||
+                    job.location.toLowerCase().includes(
+                        searchFilter.location.toLowerCase()
+                    )
+
+                // Advanced Location Filter
+                const matchesAdvancedLocation =
+                    !jobFilters.location ||
+                    job.location === jobFilters.location
+
+                // Advanced Category Filter
+                const matchesAdvancedCategory =
+                    !jobFilters.category ||
+                    job.category === jobFilters.category
+
+                // Experience Level Filter
+                const matchesLevel =
+                    !jobFilters.level ||
+                    job.level === jobFilters.level
+
+                // Minimum Salary Filter
+                const matchesSalary =
+                    jobFilters.minSalary === '' ||
+                    Number(job.salary) >= Number(jobFilters.minSalary)
+
+                return (
+                    matchesCategory &&
+                    matchesLocation &&
+                    matchesTitle &&
+                    matchesSearchLocation &&
+                    matchesAdvancedLocation &&
+                    matchesAdvancedCategory &&
+                    matchesLevel &&
+                    matchesSalary
+                )
+            })
+
+    }, [
+        jobs,
+        selectedCategories,
+        selectedLocations,
+        searchFilter.title,
+        searchFilter.location,
+        jobFilters
+    ])
+
+    // Return to page 1 when filters change
+    useEffect(() => {
         setCurrentPage(1)
-    },[jobs,selectedCategories,selectedLocations,searchFilter.title,searchFilter.location])
+    }, [filteredJobs])
+
+    // Pagination
     const jobsPerPage = 6
     const totalPages = Math.ceil(filteredJobs.length / jobsPerPage)
 
@@ -90,37 +167,41 @@ const JobListing = () => {
 
                                     {searchFilter.title && (
                                         <span className="flex items-center gap-2 bg-violet-50 text-violet-700 px-3 py-2 rounded-lg text-xs">
+
                                             {searchFilter.title}
 
                                             <button
                                                 onClick={() => {
                                                     setSearchFilter(prev => ({
                                                         ...prev,
-                                                        title: ""
+                                                        title: ''
                                                     }))
                                                     setCurrentPage(1)
                                                 }}
                                             >
                                                 ✕
                                             </button>
+
                                         </span>
                                     )}
 
                                     {searchFilter.location && (
                                         <span className="flex items-center gap-2 bg-indigo-50 text-indigo-700 px-3 py-2 rounded-lg text-xs">
+
                                             {searchFilter.location}
 
                                             <button
                                                 onClick={() => {
                                                     setSearchFilter(prev => ({
                                                         ...prev,
-                                                        location: ""
+                                                        location: ''
                                                     }))
                                                     setCurrentPage(1)
                                                 }}
                                             >
                                                 ✕
                                             </button>
+
                                         </span>
                                     )}
 
@@ -145,8 +226,10 @@ const JobListing = () => {
                                         <input
                                             type="checkbox"
                                             className="accent-violet-600 w-4 h-4 cursor-pointer"
-                                            onChange={() => handleCategoryChange(category)}
-                                            checked = {selectedCategories.includes(category)}
+                                            onChange={() =>
+                                                handleCategoryChange(category)
+                                            }
+                                            checked={selectedCategories.includes(category)}
                                         />
 
                                         {category}
@@ -175,8 +258,10 @@ const JobListing = () => {
                                         <input
                                             type="checkbox"
                                             className="accent-violet-600 w-4 h-4 cursor-pointer"
-                                            onChange={() => handleLocationChange(location)}
-                                            checked = {selectedLocations.includes(location)}
+                                            onChange={() =>
+                                                handleLocationChange(location)
+                                            }
+                                            checked={selectedLocations.includes(location)}
                                         />
 
                                         {location}
@@ -185,6 +270,28 @@ const JobListing = () => {
 
                             </ul>
                         </div>
+
+                        {/* Reset Sidebar Filters */}
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setSelectedCategories([])
+                                setSelectedLocations([])
+                                setJobFilters({
+                                    location: '',
+                                    category: '',
+                                    level: '',
+                                    minSalary: ''
+                                })
+                                setSearchFilter({
+                                    title: '',
+                                    location: ''
+                                })
+                            }}
+                            className="mt-6 w-full border border-violet-200 text-violet-700 py-2 rounded-xl font-medium hover:bg-violet-50"
+                        >
+                            Reset All Filters
+                        </button>
 
                     </div>
                 </aside>
@@ -214,6 +321,13 @@ const JobListing = () => {
 
                     </div>
 
+                    {/* ADVANCED JOB FILTERS */}
+                    <JobFilters
+                        jobs={jobs || []}
+                        filters={jobFilters}
+                        setFilters={setJobFilters}
+                    />
+
                     {/* JOB CARDS */}
                     {filteredJobs.length > 0 ? (
 
@@ -237,7 +351,7 @@ const JobListing = () => {
                             </h3>
 
                             <p className="text-gray-500 mt-2">
-                                Try searching with a different job title or location.
+                                Try changing your filters or search criteria.
                             </p>
 
                         </div>
@@ -250,9 +364,12 @@ const JobListing = () => {
                         <div className="flex items-center justify-center gap-3 mt-12">
 
                             <button
-                              
                                 disabled={currentPage === 1}
-                                onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                                onClick={() =>
+                                    setCurrentPage(prev =>
+                                        Math.max(prev - 1, 1)
+                                    )
+                                }
                                 className="w-10 h-10 rounded-xl border border-gray-200 text-gray-600 disabled:opacity-30 hover:bg-violet-50 transition"
                             >
                                 ←
@@ -264,6 +381,7 @@ const JobListing = () => {
                                     key={index}
                                     onClick={() => {
                                         setCurrentPage(index + 1)
+
                                         document.getElementById('jobs')?.scrollIntoView({
                                             behavior: 'smooth'
                                         })
@@ -281,7 +399,11 @@ const JobListing = () => {
 
                             <button
                                 disabled={currentPage === totalPages}
-                                onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                                onClick={() =>
+                                    setCurrentPage(prev =>
+                                        Math.min(prev + 1, totalPages)
+                                    )
+                                }
                                 className="w-10 h-10 rounded-xl border border-gray-200 text-gray-600 disabled:opacity-30 hover:bg-violet-50 transition"
                             >
                                 →
@@ -291,7 +413,6 @@ const JobListing = () => {
                     )}
 
                 </div>
-
             </div>
         </section>
     )
