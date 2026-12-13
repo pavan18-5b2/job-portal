@@ -1,20 +1,30 @@
 
 import axios from 'axios'
-import { PDFParse } from 'pdf-parse'
 import { getAuth } from '@clerk/express'
 
 import User from '../models/User.js'
 import { scoreResumeText } from '../services/atsScorer.js'
 
+// ====================================
+// 1. CONFIGURATION
+// ====================================
+
 const MAX_PDF_BYTES = 5 * 1024 * 1024
 
-// Allow PDF downloads only from your Cloudinary account
+// ====================================
+// 2. VALIDATE CLOUDINARY RESUME URL
+// ====================================
+
 const getSafeResumeUrl = (value) => {
     try {
         const url = new URL(value)
-        const cloudName = process.env.CLOUDINARY_CLOUD_NAME
 
-        if (!cloudName) return null
+        const cloudName =
+            process.env.CLOUDINARY_CLOUD_NAME
+
+        if (!cloudName) {
+            return null
+        }
 
         if (
             url.protocol !== 'https:' ||
@@ -26,33 +36,49 @@ const getSafeResumeUrl = (value) => {
             return null
         }
 
-        if (!url.pathname.startsWith(`/${cloudName}/`)) {
-            return null
-        }
-
         if (
-            !/^\/[^/]+\/(image|raw)\/upload\//.test(url.pathname)
+            !url.pathname.startsWith(
+                `/${cloudName}/`
+            )
         ) {
             return null
         }
 
-        if (!url.pathname.toLowerCase().endsWith('.pdf')) {
+        if (
+            !/^\/[^/]+\/(image|raw)\/upload\//.test(
+                url.pathname
+            )
+        ) {
             return null
         }
 
-        if (url.search) return null
+        if (
+            !url.pathname
+                .toLowerCase()
+                .endsWith('.pdf')
+        ) {
+            return null
+        }
+
+        if (url.search) {
+            return null
+        }
 
         return url.toString()
 
-    } catch {
+    } catch (error) {
         return null
     }
 }
 
+// ====================================
+// 3. ANALYZE RESUME
+// ====================================
+
 export const analyzeResume = async (req, res) => {
     try {
 
-        // 1. Get authenticated Clerk user
+        // STEP 1: Authenticate user
         const { userId } = getAuth(req)
 
         if (!userId) {
@@ -62,7 +88,7 @@ export const analyzeResume = async (req, res) => {
             })
         }
 
-        // 2. Find candidate in MongoDB
+        // STEP 2: Find user resume
         const user = await User.findById(userId)
 
         if (!user || !user.resume) {
@@ -72,8 +98,10 @@ export const analyzeResume = async (req, res) => {
             })
         }
 
-        // 3. Check saved PDF URL
-        const resumeUrl = getSafeResumeUrl(user.resume)
+        // STEP 3: Validate resume URL
+        const resumeUrl = getSafeResumeUrl(
+            user.resume
+        )
 
         if (!resumeUrl) {
             return res.status(400).json({
@@ -82,16 +110,22 @@ export const analyzeResume = async (req, res) => {
             })
         }
 
-        // 4. Download PDF
-        const response = await axios.get(resumeUrl, {
-            responseType: 'arraybuffer',
-            timeout: 15000,
-            maxContentLength: MAX_PDF_BYTES,
-            maxRedirects: 0
-        })
+        // STEP 4: Download PDF from Cloudinary
+        const response = await axios.get(
+            resumeUrl,
+            {
+                responseType: 'arraybuffer',
+                timeout: 15000,
+                maxContentLength: MAX_PDF_BYTES,
+                maxRedirects: 0
+            }
+        )
 
-        const buffer = Buffer.from(response.data)
+        const buffer = Buffer.from(
+            response.data
+        )
 
+        // STEP 5: Validate PDF size
         if (buffer.length > MAX_PDF_BYTES) {
             return res.status(413).json({
                 success: false,
@@ -99,15 +133,28 @@ export const analyzeResume = async (req, res) => {
             })
         }
 
-        // Confirm actual PDF header
-        if (buffer.subarray(0, 5).toString() !== '%PDF-') {
+        // STEP 6: Validate PDF content
+        if (
+            buffer.subarray(0, 5).toString()
+            !== '%PDF-'
+        ) {
             return res.status(415).json({
                 success: false,
                 message: 'The saved file is not a valid PDF'
             })
         }
 
-        // 5. Extract resume text
+        // ====================================
+        // STEP 7: LAZY LOAD PDF PARSER
+        // ====================================
+
+        // This import runs only when a user
+        // requests resume analysis.
+
+        const { PDFParse } = await import(
+            'pdf-parse'
+        )
+
         const parser = new PDFParse({
             data: new Uint8Array(buffer)
         })
@@ -120,13 +167,13 @@ export const analyzeResume = async (req, res) => {
             await parser.destroy()
         }
 
-        // 6. Calculate estimated ATS score
+        // STEP 8: Calculate ATS score
         const analysis = scoreResumeText(
             parsed.text,
             parsed.total || 1
         )
 
-        // 7. Return analysis
+        // STEP 9: Return ATS analysis
         return res.status(200).json({
             success: true,
             analysis
@@ -139,6 +186,7 @@ export const analyzeResume = async (req, res) => {
             error.response?.status || error.message
         )
 
+        // Invalid or unreadable resume
         if (error.status === 422) {
             return res.status(422).json({
                 success: false,
@@ -146,13 +194,19 @@ export const analyzeResume = async (req, res) => {
             })
         }
 
-        if ([401, 403].includes(error.response?.status)) {
+        // Cloudinary access denied
+        if (
+            [401, 403].includes(
+                error.response?.status
+            )
+        ) {
             return res.status(502).json({
                 success: false,
                 message: 'Cloudinary blocked PDF access. Check PDF delivery settings.'
             })
         }
 
+        // PDF not found
         if (error.response?.status === 404) {
             return res.status(404).json({
                 success: false,
@@ -160,6 +214,7 @@ export const analyzeResume = async (req, res) => {
             })
         }
 
+        // Unexpected error
         return res.status(500).json({
             success: false,
             message: 'Unable to analyze resume'
